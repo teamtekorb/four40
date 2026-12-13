@@ -4,8 +4,9 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 
 // One place for every Claude call in the app.
-// AI_MODEL can be changed in the environment; claude-opus-5-5 is the default.
-export const AI_MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+// AI_MODEL can be changed in the environment; claude-haiku-5-5 is the default (low cost).
+// Set AI_MODEL=claude-opus-5-5 for stronger research and writing at a higher cost.
+export const AI_MODEL = process.env.AI_MODEL || "claude-haiku-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 // Server-side fallback (re-runs a declined request on another model) exists only for these models.

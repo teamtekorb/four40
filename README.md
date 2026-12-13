@@ -49,7 +49,7 @@ Good practice: start with 20 to 40 emails a day and raise `DAILY_SEND_LIMIT` slo
 ### 3. AI (optional, paid per use)
 Create an API key at [platform.claude.com](https://platform.claude.com) → Settings → API keys, add some credit, and set `ANTHROPIC_API_KEY` in Vercel. Without it, everything except the AI features works.
 
-Rough monthly cost: with the default model (`claude-opus-5-5`), one finder run a day plus 40 personalised emails a day is about $25 to $35. Setting `AI_MODEL=claude-haiku-5-5` cuts that to a few dollars, with simpler research and writing. Web searches are billed at $10 per 1,000. Settings → AI lead finder shows each run's result.
+Rough monthly cost: with the default model (`claude-haiku-5-5`), one finder run a day plus 40 personalised emails a day is a few dollars. Setting `AI_MODEL=claude-opus-5-5` gives stronger research and writing for about $25 to $35 a month. Web searches are billed at $10 per 1,000. Settings → AI lead finder shows each run's result.
 
 ### 4. Phone alerts (optional)
 Run `npx web-push generate-vapid-keys` on any computer with Node.js and keep the two keys.
