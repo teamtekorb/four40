@@ -6,6 +6,27 @@ import { sendMail, mailConfigured } from "./mail";
 import { mergeFields } from "./merge";
 import { notifyUsers } from "./push";
 import type { EmailTemplate, Lead } from "./types";
+import { aiConfigured, write } from "./ai";
+import { fetchPageText } from "./web";
+import { getCompanyProfile } from "./settings";
+import { createInboundLead, readEnquiry } from "./inbound";
+
+// One or two sentences that show we looked at this buyer, written from their website.
+async function makeOpener(admin: SupabaseClient, lead: Lead, profile: string) {
+  const site = lead.website ? await fetchPageText(lead.website) : null;
+  const facts = [
+    `Company: ${lead.company}`, `Country: ${lead.country ?? ""}`, `City: ${lead.city ?? ""}`,
+    `Buyer type: ${lead.buyer_type ?? ""}`, `Product we offer them: ${lead.product ?? "hygiene products"}`,
+    `Current supplier/origin: ${lead.current_supplier ?? "unknown"}`, `Notes: ${(lead.notes ?? "").slice(0, 500)}`,
+  ].join("\n");
+  const opener = await write(
+    `You write the first line of a cold B2B export email for this manufacturer:\n${profile}\n\nWrite one or two plain sentences (max 45 words) that show we know what the buyer's company does, based only on the facts and website text given. No greeting, no sign-off, no flattery, no claims about the buyer that the text does not support. If the text says little, write a short neutral line about their market. Output only the sentences.`,
+    `${facts}\n\nWebsite text (may be empty):\n${(site ?? "").slice(0, 6000)}`,
+  );
+  const clean = opener.replace(/^["']|["']$/g, "").slice(0, 400);
+  if (clean) await admin.from("leads").update({ ai_opener: clean }).eq("id", lead.id);
+  return clean;
+}
 
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
@@ -47,6 +68,8 @@ export async function sendDueEmails(admin: SupabaseClient) {
 
   let sent = 0;
   const errors: string[] = [];
+  const personalise = aiConfigured() && process.env.AI_PERSONALISE !== "off";
+  const profile = personalise ? await getCompanyProfile(admin) : "";
   for (const lead of (due ?? []) as Lead[]) {
     const tpl = steps.find((t) => t.step > lead.seq_step);
     if (!tpl) {
@@ -54,6 +77,9 @@ export async function sendDueEmails(admin: SupabaseClient) {
       continue;
     }
     const sender = (lead.owner_id && ownerNames.get(lead.owner_id)) || senderDefault;
+    if (personalise && !lead.ai_opener && /\{\{\s*ai_opener\s*\}\}/.test(tpl.body + tpl.subject)) {
+      lead.ai_opener = await makeOpener(admin, lead, profile).catch(() => "");
+    }
     const subject = mergeFields(tpl.subject, lead, sender);
     const body = mergeFields(tpl.body, lead, sender) +
       "\n\n--\nIf you'd rather not hear from us, reply \"unsubscribe\".";
@@ -93,6 +119,7 @@ export async function sendDueEmails(admin: SupabaseClient) {
 }
 
 // ---------- 2. Detect replies in the inbox ----------
+const ENQUIRY_HINT = /(diaper|nappy|napkin|sanitary|pads?\b|wipes|incontinence|price ?list|quotation|quote|\bmoq\b|import|distribut|catalog|private label|container)/i;
 const OPT_OUT = /\b(unsubscribe|remove me|stop emailing|not interested)\b/i;
 
 export async function checkReplies(admin: SupabaseClient) {
@@ -111,6 +138,7 @@ export async function checkReplies(admin: SupabaseClient) {
   });
   await client.connect();
   let found = 0;
+  let newEnquiries = 0;
   let maxUid = lastUid;
   try {
     const lock = await client.getMailboxLock("INBOX");
@@ -136,7 +164,23 @@ export async function checkReplies(admin: SupabaseClient) {
 
         const { data: leads } = await admin.from("leads").select("*").ilike("email", from).limit(1);
         const lead = leads?.[0] as Lead | undefined;
-        if (!lead) continue;
+        if (!lead) {
+          // Not a known lead: if it looks like a buying enquiry, turn it into a lead.
+          if (newEnquiries < 10 && aiConfigured() && process.env.EMAIL_ENQUIRY_CAPTURE !== "off" &&
+              !/(no-?reply|mailer-daemon|postmaster|notification|newsletter)/i.test(from) &&
+              ENQUIRY_HINT.test(`${parsed.subject ?? ""} ${(parsed.text ?? "").slice(0, 3000)}`)) {
+            const info = await readEnquiry(`From: ${parsed.from?.text ?? from}\nSubject: ${parsed.subject ?? ""}\n\n${(parsed.text ?? "").slice(0, 5000)}`).catch(() => null);
+            if (info?.is_buying_enquiry) {
+              await createInboundLead(admin, {
+                company: info.company, name: info.name || parsed.from?.value?.[0]?.name || null, email: from,
+                phone: info.phone, country: info.country, city: info.city, product: info.product, quantity: info.quantity,
+                message: `${parsed.subject ?? ""}\n\n${(parsed.text ?? "").slice(0, 3000)}`,
+              }, "Email enquiry", { message_id: parsed.messageId }).catch(() => null);
+              newEnquiries++;
+            }
+          }
+          continue;
+        }
 
         const messageId = parsed.messageId || `uid-${m.uid}`;
         const { count: dup } = await admin.from("activities").select("id", { count: "exact", head: true })
@@ -184,5 +228,5 @@ export async function checkReplies(admin: SupabaseClient) {
   } finally {
     await client.logout().catch(() => {});
   }
-  return { replies: found };
+  return { replies: found, enquiries: newEnquiries };
 }

@@ -21,7 +21,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader title="Team" />
+      <PageHeader title="Team"><a href="/settings" className="btn-secondary">Settings</a></PageHeader>
       {sp.error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{sp.error}</p>}
       {sp.ok && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Added {sp.ok}. Share the app link and their password with them.</p>}
 

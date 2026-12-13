@@ -26,6 +26,8 @@ export default async function LeadsPage({ searchParams }: {
   if (sp.score) q = q.eq("score", sp.score);
   if (sp.owner) q = sp.owner === "none" ? q.is("owner_id", null) : q.eq("owner_id", sp.owner);
   if (sp.seq) q = q.eq("seq_status", sp.seq);
+  if (sp.source === "ai") q = q.ilike("notes", "AI lead finder%");
+  if (sp.source === "inbound") q = q.eq("source", "Inbound website");
   if (sp.due === "1") q = q.lte("next_action_date", todayStr).in("stage", ["1 New", "2 Contacted", "3 Replied", "4 Sample sent", "5 Negotiation"]);
 
   const sort = sp.sort === "score" ? "score" : sp.sort === "next" ? "next_action_date" : "updated_at";
@@ -47,6 +49,7 @@ export default async function LeadsPage({ searchParams }: {
   return (
     <div>
       <PageHeader title={`Leads (${count ?? 0})`}>
+        <Link href="/leads/quick" className="btn-secondary">From WhatsApp/email</Link>
         <Link href="/leads/import" className="btn-secondary">Import</Link>
         <a href={`/leads/export?${new URLSearchParams(sp as Record<string, string>).toString()}`} className="btn-secondary">Export CSV</a>
         <Link href="/leads/new" className="btn-primary">+ New lead</Link>
@@ -73,6 +76,8 @@ export default async function LeadsPage({ searchParams }: {
         <Link href={qs({ due: sp.due === "1" ? undefined : "1", page: undefined })} className={`rounded-full border px-3 py-1 ${sp.due === "1" ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white"}`}>Due today</Link>
         <Link href={qs({ seq: sp.seq === "active" ? undefined : "active", page: undefined })} className={`rounded-full border px-3 py-1 ${sp.seq === "active" ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white"}`}>In email sequence</Link>
         <Link href={qs({ seq: sp.seq === "replied" ? undefined : "replied", page: undefined })} className={`rounded-full border px-3 py-1 ${sp.seq === "replied" ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white"}`}>Replied</Link>
+        <Link href={qs({ source: sp.source === "ai" ? undefined : "ai", page: undefined })} className={`rounded-full border px-3 py-1 ${sp.source === "ai" ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white"}`}>Found by AI</Link>
+        <Link href={qs({ source: sp.source === "inbound" ? undefined : "inbound", page: undefined })} className={`rounded-full border px-3 py-1 ${sp.source === "inbound" ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 bg-white"}`}>Enquiries</Link>
         <span className="ml-auto flex items-center gap-1 text-slate-500">Sort:
           {[["updated", "Recent"], ["score", "Score"], ["next", "Next action"]].map(([k, l]) => (
             <Link key={k} href={qs({ sort: k === "updated" ? undefined : k })} className={(sp.sort ?? "updated") === k ? "font-medium text-brand-700" : ""}>{l}</Link>

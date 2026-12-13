@@ -5,6 +5,10 @@ import { requireUser } from "@/lib/auth";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { STAGES } from "@/lib/constants";
 import type { Lead } from "@/lib/types";
+import { domainOf } from "@/lib/web";
+import { aiConfigured, write } from "@/lib/ai";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getCompanyProfile } from "@/lib/settings";
 
 const TEXT_FIELDS = [
   "company", "country", "city", "website", "buyer_type", "score", "source", "product", "offer",
@@ -44,8 +48,15 @@ export async function createLead(fd: FormData) {
     const { data: dup } = await supabase.from("leads").select("id, code").ilike("email", String(data.email)).limit(1);
     if (dup?.length) redirect(`/leads/${dup[0].id}?dup=1`);
   }
+  if (data.website) data.domain = domainOf(String(data.website));
   const { data: lead, error } = await supabase.from("leads").insert(data).select("id").single();
   if (error) throw new Error(error.message);
+  const enquiry = String(fd.get("enquiry_text") || "").trim();
+  if (enquiry) {
+    await supabase.from("activities").insert({
+      lead_id: lead.id, type: "enquiry", subject: `Enquiry via ${fd.get("enquiry_channel") || "WhatsApp"}`, body: enquiry.slice(0, 5000), created_by: profile.id,
+    });
+  }
   if (fd.get("start_sequence") === "on" && data.email) {
     await supabase.from("leads").update({ seq_status: "active", seq_step: 0, next_email_at: new Date().toISOString() }).eq("id", lead.id);
   }
@@ -57,6 +68,7 @@ export async function updateLead(id: string, fd: FormData) {
   const { supabase, profile } = await requireUser();
   const data = leadFromForm(fd);
   const { data: before } = await supabase.from("leads").select("stage").eq("id", id).single();
+  if ("website" in data) data.domain = domainOf(data.website ? String(data.website) : null);
   const { error } = await supabase.from("leads").update(data).eq("id", id);
   if (error) throw new Error(error.message);
   if (before && data.stage && data.stage !== before.stage) await logStage(id, before.stage, String(data.stage), profile.id);
@@ -199,4 +211,24 @@ export async function importLeads(rows: ImportRow[]) {
   }
   revalidatePath("/leads");
   return { added: fresh.length, skipped };
+}
+
+// Writes a reply for the lead's latest message, for the person to edit and send.
+export async function draftReply(id: string): Promise<{ subject: string; body: string; error?: string }> {
+  const { supabase, profile } = await requireUser();
+  if (!aiConfigured()) return { subject: "", body: "", error: "AI is not set up (ANTHROPIC_API_KEY missing)." };
+  const { data: lead } = await supabase.from("leads").select("*").eq("id", id).single<Lead>();
+  if (!lead) return { subject: "", body: "", error: "Lead not found" };
+  const { data: acts } = await supabase.from("activities").select("type, subject, body, created_at")
+    .eq("lead_id", id).order("created_at", { ascending: false }).limit(12);
+  const history = (acts ?? []).reverse().map((a) => `[${a.created_at.slice(0, 10)} ${a.type}] ${a.subject ?? ""}\n${(a.body ?? "").slice(0, 1500)}`).join("\n\n");
+  const companyProfile = await getCompanyProfile(createAdminClient());
+  const lastIn = (acts ?? []).find((a) => a.type === "email_reply" || a.type === "enquiry");
+  const text = await write(
+    `You are ${profile.full_name || "the export manager"} at this manufacturer:\n${companyProfile}\n\nDraft a short, warm, professional email reply to the buyer's latest message. Answer what they asked using only facts from the company profile; where a fact (price, MOQ, certificate) is missing, write [ADD: ...] so the sender fills it in. Propose one clear next step (samples, price list, call). Output the subject on the first line as "Subject: ..." then a blank line, then the body, signed with the sender's name.`,
+    `Lead: ${lead.company}, ${lead.country ?? ""}. Contact: ${lead.contact_name ?? ""}. Product: ${lead.product ?? ""}. Stage: ${lead.stage}.\n\nHistory (oldest first):\n${history}`,
+  );
+  const m = text.match(/^Subject:\s*(.+)\n+([\s\S]*)$/i);
+  const fallbackSubject = lastIn?.subject ? `Re: ${lastIn.subject.replace(/^Re:\s*/i, "")}` : `Four40 Healthcare: ${lead.product ?? "your enquiry"}`;
+  return m ? { subject: m[1].trim(), body: m[2].trim() } : { subject: fallbackSubject, body: text };
 }

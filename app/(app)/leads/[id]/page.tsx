@@ -7,17 +7,20 @@ import { mergeFields } from "@/lib/merge";
 import { LeadForm } from "@/components/LeadForm";
 import { ScoreBadge, StageBadge, fmtDate, usd } from "@/components/ui";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { deleteLead, logActivity, sendOneOff, sequenceAction, setStage, updateLead } from "../actions";
+import { deleteLead, draftReply, logActivity, sendOneOff, sequenceAction, setStage, updateLead } from "../actions";
+import { OneOffEmail } from "./OneOffEmail";
+import { aiConfigured } from "@/lib/ai";
+import { domainOf } from "@/lib/web";
 import type { Activity, Lead, Profile } from "@/lib/types";
 
 const ACT_LABEL: Record<string, string> = {
   email_sent: "Email sent", email_reply: "Reply received", call: "Call", whatsapp: "WhatsApp",
   linkedin: "LinkedIn", meeting: "Meeting", note: "Note", stage_change: "Stage", sample: "Sample sent",
-  quote: "Quote / PI", order: "Order won",
+  quote: "Quote / PI", order: "Order won", enquiry: "Enquiry received",
 };
 const ACT_DOT: Record<string, string> = {
   email_sent: "bg-sky-500", email_reply: "bg-amber-500", call: "bg-emerald-500", whatsapp: "bg-green-500",
-  stage_change: "bg-slate-400", order: "bg-emerald-700", sample: "bg-violet-500", quote: "bg-orange-500",
+  stage_change: "bg-slate-400", order: "bg-emerald-700", sample: "bg-violet-500", quote: "bg-orange-500", enquiry: "bg-rose-500",
 };
 
 export default async function LeadPage({ params, searchParams }: {
@@ -128,7 +131,7 @@ export default async function LeadPage({ params, searchParams }: {
                     </div>
                     {(a.type === "email_sent" || a.type === "email_reply") && a.subject && <div className="text-xs text-slate-600">{a.subject}</div>}
                     {a.body && (
-                      <details className="text-sm text-slate-700" open={a.type === "email_reply"}>
+                      <details className="text-sm text-slate-700" open={a.type === "email_reply" || a.type === "enquiry"}>
                         <summary className="cursor-pointer truncate text-slate-600">{a.body.slice(0, 120)}</summary>
                         <pre className="mt-1 whitespace-pre-wrap font-sans">{a.body}</pre>
                       </details>
@@ -152,6 +155,7 @@ export default async function LeadPage({ params, searchParams }: {
               ["Owner", owner], ["Touches", String(lead.touches_sent)],
               ["Last contact", lead.last_contact_date ? `${fmtDate(lead.last_contact_date)} (${lead.last_channel ?? ""})` : ""],
               ["Next action", lead.next_action ? `${lead.next_action} ${lead.next_action_date ? "· " + fmtDate(lead.next_action_date) : ""}` : ""],
+              ["Found at", domainOf(lead.source_url) ?? ""],
               ["Sample AWB", lead.sample_awb], ["Quote", lead.quote_value_usd ? usd(lead.quote_value_usd) : ""],
               ["Order", lead.order_value_usd ? usd(lead.order_value_usd) : ""],
             ].filter(([, v]) => v).map(([k, v]) => (
@@ -180,14 +184,9 @@ export default async function LeadPage({ params, searchParams }: {
 
           {lead.email && mailConfigured() && !lead.do_not_contact && (
             <section className="card p-4 text-sm">
-              <details>
-                <summary className="cursor-pointer font-semibold">Send a one-off email</summary>
-                <form action={oneOff} className="mt-3 space-y-2">
-                  <input name="subject" required className="input" placeholder="Subject" />
-                  <textarea name="body" required rows={6} className="input" placeholder={`Hi ${lead.contact_name?.split(" ")[0] || "there"},`} />
-                  <button className="btn-primary">Send to {lead.email}</button>
-                </form>
-              </details>
+              <OneOffEmail to={lead.email} firstName={lead.contact_name?.split(" ")[0] || "there"} send={oneOff}
+                draft={draftReply.bind(null, id)} aiReady={aiConfigured()}
+                open={lead.seq_status === "replied" || lead.stage === "3 Replied"} />
             </section>
           )}
         </div>

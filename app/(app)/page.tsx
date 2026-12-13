@@ -112,6 +112,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ))}
         </div>
         <Link href={link(days, !mine)} className="btn-secondary">{mine ? "My leads" : "All visible leads"}</Link>
+        <Link href="/leads/quick" className="btn-primary">+ From WhatsApp/email</Link>
       </PageHeader>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">

@@ -38,6 +38,7 @@ export default async function TemplatesPage() {
       <div className="card space-y-2 p-4 text-sm text-slate-600">
         <p>Each lead you start gets these emails in order. &quot;Send on day&quot; counts from the first email. Follow-ups go in the same email thread. The sequence stops by itself the moment the lead replies, and anyone who replies &quot;unsubscribe&quot; is marked do-not-contact.</p>
         <p>Placeholders: {MERGE_FIELDS.map((f) => <code key={f} className="mr-1 rounded bg-slate-100 px-1">{`{{${f}}}`}</code>)}</p>
+        <p><code className="rounded bg-slate-100 px-1">{"{{ai_opener}}"}</code> is one or two sentences the AI writes for each buyer from their website, so the first email doesn&apos;t read like a mass mailing. It is left out when AI is not set up.</p>
         <p>Sending runs every 30 minutes, up to {process.env.DAILY_SEND_LIMIT || 40} emails a day to protect the mailbox&apos;s reputation.{!mailConfigured() && <b className="text-amber-700"> The sending mailbox is not set up yet.</b>}</p>
       </div>
       {templates.map((t) => (

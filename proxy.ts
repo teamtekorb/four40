@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && !path.startsWith("/login")) {
+  if (!user && !path.startsWith("/login") && !path.startsWith("/quote")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -32,5 +32,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/cron|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)"],
+  matcher: ["/((?!api/cron|api/inbound|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)"],
 };

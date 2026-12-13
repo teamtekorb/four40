@@ -1,5 +1,5 @@
 -- Four40 Export CRM: database schema
--- Run this once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
+-- Run this in Supabase (it is safe to run again after an update): Dashboard > SQL Editor > New query > paste > Run.
 
 create extension if not exists pgcrypto;
 
@@ -98,7 +98,7 @@ create table if not exists public.activities (
   lead_id uuid not null references public.leads(id) on delete cascade,
   type text not null check (type in (
     'email_sent', 'email_reply', 'call', 'whatsapp', 'linkedin', 'meeting',
-    'note', 'stage_change', 'sample', 'quote', 'order'
+    'note', 'stage_change', 'sample', 'quote', 'order', 'enquiry'
   )),
   subject text,
   body text,
@@ -136,6 +136,34 @@ create table if not exists public.app_state (
   updated_at timestamptz not null default now()
 );
 
+-- ---------- Version 2 additions (safe to re-run on an existing database) ----------
+alter table public.leads add column if not exists domain text;
+alter table public.leads add column if not exists source_url text;
+alter table public.leads add column if not exists ai_opener text;
+create index if not exists leads_domain_idx on public.leads (domain);
+
+alter table public.activities drop constraint if exists activities_type_check;
+alter table public.activities add constraint activities_type_check check (type in (
+  'email_sent', 'email_reply', 'call', 'whatsapp', 'linkedin', 'meeting',
+  'note', 'stage_change', 'sample', 'quote', 'order', 'enquiry'
+));
+
+-- One row per AI lead finder run, for the Settings page.
+create table if not exists public.finder_runs (
+  id uuid primary key default gen_random_uuid(),
+  target text,
+  status text not null default 'running',
+  found int default 0,
+  added int default 0,
+  skipped int default 0,
+  input_tokens int default 0,
+  output_tokens int default 0,
+  searches int default 0,
+  error text,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+
 -- ---------- Row level security ----------
 alter table public.profiles enable row level security;
 alter table public.leads enable row level security;
@@ -143,6 +171,7 @@ alter table public.activities enable row level security;
 alter table public.email_templates enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.app_state enable row level security;
+alter table public.finder_runs enable row level security;
 
 drop policy if exists "profiles read" on public.profiles;
 create policy "profiles read" on public.profiles for select to authenticated using (true);
@@ -179,12 +208,16 @@ create policy "templates write" on public.email_templates for all to authenticat
 drop policy if exists "push own" on public.push_subscriptions;
 create policy "push own" on public.push_subscriptions for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "finder runs admin" on public.finder_runs;
+create policy "finder runs admin" on public.finder_runs for select to authenticated using (public.is_admin());
 -- app_state has no policies: only the server (service role) can touch it.
 
 -- ---------- Starter email sequence (edit in the app under Templates) ----------
 insert into public.email_templates (step, delay_days, subject, body) values
 (1, 0, '{{product}} supply for {{company}} from an ISO 9001 Indian manufacturer',
 'Hi {{first_name}},
+
+{{ai_opener}}
 
 I''m {{sender_name}} from Four40 Healthcare, an ISO 9001:2015 manufacturer of adult diapers, baby diapers, sanitary pads and wet wipes in Ahmedabad, India (since 2014).
 

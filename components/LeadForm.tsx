@@ -11,13 +11,15 @@ function F({ label, children, wide }: { label: string; children: React.ReactNode
   );
 }
 
-export function LeadForm({ lead, team, isAdmin, action, submitLabel, isNew }: {
+export function LeadForm({ lead, team, isAdmin, action, submitLabel, isNew, hidden }: {
   lead?: Partial<Lead>; team: Profile[]; isAdmin: boolean;
   action: (fd: FormData) => Promise<void>; submitLabel: string; isNew?: boolean;
+  hidden?: Record<string, string>;
 }) {
   const l = lead ?? {};
   return (
     <form action={action} className="space-y-6">
+      {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">Company</legend>
         <F label="Company *" wide><input name="company" required defaultValue={l.company ?? ""} className="input" /></F>

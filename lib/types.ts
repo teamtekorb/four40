@@ -42,6 +42,9 @@ export type Lead = {
   seq_step: number;
   seq_thread_id: string | null;
   next_email_at: string | null;
+  domain: string | null;
+  source_url: string | null;
+  ai_opener: string | null;
 };
 
 export type Activity = {
