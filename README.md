@@ -63,11 +63,9 @@ Run `npx web-push generate-vapid-keys` on any computer with Node.js and keep the
 3. Deploy. Note the address, e.g. `https://four40-crm.vercel.app`.
 
 ### 6. The timers
-In this GitHub repository: **Settings → Secrets and variables → Actions → New repository secret**:
-- `APP_URL` = your Vercel address (no trailing slash)
-- `CRON_SECRET` = the same value as in Vercel
+No secrets to copy: the GitHub schedules prove who they are with GitHub's signed OIDC token, which the app checks (repository `teamtekorb/four40`, branch `main`; change with the `CRON_GITHUB_REPO` env var). If your app address is not `https://four40.vercel.app`, add a repository **variable** (Settings → Secrets and variables → Actions → Variables) `APP_URL` = your address. `CRON_SECRET` still works for other cron services.
 
-Two schedules use these: **Email automation** (every 30 minutes) and **AI lead finder** (daily). Run each once from **Actions → (workflow) → Run workflow** to test. The response shows how many replies were found and emails sent.
+Two schedules run: **Email automation** (every 30 minutes) and **AI lead finder** (daily). Run each once from **Actions → (workflow) → Run workflow** to test. The response shows how many replies were found and emails sent.
 
 ### 7. Load your leads
 Sign in, go to **Leads → Import**, upload `Four40-export-lead-tracker.xlsx` (the "Leads" sheet is read). Then select leads and choose **Start email sequence**.

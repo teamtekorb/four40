@@ -1,14 +1,21 @@
 name: Email automation
 # Every 30 minutes: detect replies, then send due outreach and follow-up emails.
-# Needs two repository secrets: APP_URL (e.g. https://four40-crm.vercel.app) and CRON_SECRET.
+# No secrets needed: the job proves it is this repository's GitHub Actions with GitHub's signed OIDC token.
+# The app address comes from the repository variable APP_URL if set, otherwise the default below.
 on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL || 'https://four40.vercel.app' }}
     steps:
       - name: Trigger the app's background job
         run: |
-          curl -fsS --max-time 90 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/cron"
+          TOKEN=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=four40-cron" | jq -r .value)
+          curl -fsS --max-time 90 -H "Authorization: Bearer $TOKEN" "$APP_URL/api/cron"

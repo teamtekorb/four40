@@ -1,14 +1,21 @@
 name: AI lead finder
 # Every day at 8:00 AM India time: research and add new export leads.
-# Uses the same APP_URL and CRON_SECRET repository secrets as the email automation.
+# No secrets needed: the job proves it is this repository's GitHub Actions with GitHub's signed OIDC token.
+# The app address comes from the repository variable APP_URL if set, otherwise the default below.
 on:
   schedule:
     - cron: "30 2 * * *"
   workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL || 'https://four40.vercel.app' }}
     steps:
       - name: Run the lead finder
         run: |
-          curl -fsS --max-time 310 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/cron/finder"
+          TOKEN=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=four40-cron" | jq -r .value)
+          curl -fsS --max-time 310 -H "Authorization: Bearer $TOKEN" "$APP_URL/api/cron/finder"
