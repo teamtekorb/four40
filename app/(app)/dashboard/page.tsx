@@ -99,7 +99,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     { label: "Orders won", value: usd(won), sub: `${leads.filter((l) => l.stage === "6 Order won").length} customers` },
   ];
 
-  const link = (d: number, m: boolean) => `/?days=${d}${m ? "&mine=1" : ""}`;
+  const link = (d: number, m: boolean) => `/dashboard?days=${d}${m ? "&mine=1" : ""}`;
 
   return (
     <div className="space-y-6">

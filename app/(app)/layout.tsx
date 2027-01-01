@@ -1,6 +1,11 @@
+import "../globals.css";
+import { crmMetadata, crmViewport } from "@/lib/crmMeta";
 import { Nav } from "@/components/Nav";
 import { RegisterSW } from "@/components/RegisterSW";
 import { requireUser } from "@/lib/auth";
+
+export const metadata = crmMetadata;
+export const viewport = crmViewport;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireUser();

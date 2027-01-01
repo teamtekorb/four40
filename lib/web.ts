@@ -60,3 +60,5 @@ export async function scanCompanySite(website: string) {
   const all = texts.filter(Boolean).join(" ");
   return { reachable: Boolean(texts[0]), text: all.slice(0, 15_000), emails: emailsIn(all) };
 }
+
+export const clientIp = (h: Headers) => h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

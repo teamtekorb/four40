@@ -17,6 +17,7 @@ Runs on free plans: **Supabase** (database and logins), **Vercel** (hosting), **
 | Add from WhatsApp/email | Paste a buyer's message (or, on Android, share it to the installed app) and AI fills in company, country, product and contact. |
 | Request a quote page | Public page at `/quote` for buyers, plus `/api/inbound` for your own website's form. Each enquiry becomes a lead, alerts the admins and gets a thank-you email. |
 | Settings (admin) | System status, company facts used by the AI, AI lead finder settings and run history, website form code, send the Monday report. |
+| Website (admin) | Edit, preview and publish the public website: text, products, photos, videos, certificates, FAQs, contact details and Google listing. See below. |
 | Me | Name used to sign emails, password, phone reply alerts, install instructions. |
 
 **AI lead finder** (daily, 8 AM India time): takes the next country and product from Settings and searches public business directories, company websites, B2B buying requests (go4worldbusiness, tradekey and similar) or tender portals (UNGM and government portals). It visits each company's site, keeps only emails printed there (never guessed), scores A/B/C, skips anyone already in the app, and adds them as "1 New" for review, or straight into the email sequence if you choose that in Settings.
@@ -26,6 +27,19 @@ Runs on free plans: **Supabase** (database and logins), **Vercel** (hosting), **
 **Monday report**: every Monday after 8 AM India time each team member gets last week's numbers, replies waiting for an answer, results per person and three focus points.
 
 **Automation** (every 30 minutes): checks the inbox for replies first (marks the lead "3 Replied", stops its sequence, sends a phone alert to the owner and admins, and marks "unsubscribe" replies as do-not-contact), then sends due emails up to the daily limit (40 by default). Emails from new senders that ask about products or prices become leads too (needs AI).
+
+## Public website
+
+The website shows at `/` once an admin publishes it from **Website** in the CRM. Until then `/` opens the CRM login. The CRM dashboard is at `/dashboard`.
+
+- **Draft first**: edits save to a draft as you type. Visitors see them only after **Publish**. The last 15 published versions are kept and can be copied back to the draft.
+- **Show switches**: every certificate, figure, product and question has one. Facts that still need confirming start switched off and are never sent to visitors.
+- **Quote form**: each request becomes a lead (source "Inbound website"), with the same alerts and thank-you email as `/quote`.
+- **Files**: uploads go to a public Supabase Storage bucket called `website`, created on the first upload. Limit 50 MB a file.
+- **No database change**: content is stored in the existing `app_state` table, so `schema.sql` does not need to be run again.
+- **Own domain**: add it to the Vercel project, then set `SITE_URL` to it so Google and share links use the right address.
+
+For developers: `lib/site/schema.ts` describes every editable field and drives the editor, the validation and the live filtering. Starting content is in `lib/site/defaults.ts`, the page in `components/site/Site.tsx`.
 
 ## Setup (about 30 minutes, once)
 

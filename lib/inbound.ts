@@ -1,8 +1,9 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { MARKETS, PRODUCTS } from "./constants";
+import { MARKETS, OFFERS, PRODUCTS } from "./constants";
 import { aiConfigured, extract } from "./ai";
+import { createAdminClient } from "./supabase/admin";
 import { mailConfigured, sendMail } from "./mail";
 import { notifyUsers } from "./push";
 import { domainOf } from "./web";
@@ -15,10 +16,13 @@ export type Enquiry = {
   country?: string | null;
   city?: string | null;
   product?: string | null;
+  offer?: string | null;
   quantity?: string | null;
   message?: string | null;
   website?: string | null;
 };
+
+const COUNTRY_ALIASES: Record<string, string> = { "united arab emirates": "UAE", ksa: "Saudi Arabia" };
 
 const clean = (v: unknown, max = 300) => {
   const s = typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -34,6 +38,7 @@ export function normaliseEnquiry(raw: Record<string, unknown>): Enquiry {
     country: clean(raw.country, 80),
     city: clean(raw.city, 80),
     product: clean(raw.product, 80),
+    offer: OFFERS.find((o) => o === raw.offer) ?? null,
     quantity: clean(raw.quantity, 200),
     message: clean(raw.message, 4000),
     website: clean(raw.website, 200),
@@ -63,7 +68,8 @@ export async function createInboundLead(admin: SupabaseClient, e: Enquiry, sourc
     if (data?.[0]) leadId = data[0].id;
   }
   if (!leadId) {
-    const country = e.country ? (MARKETS.find((m) => m.toLowerCase() === e.country!.toLowerCase()) ?? "Other") : null;
+    const given = e.country ? (COUNTRY_ALIASES[e.country.toLowerCase()] ?? e.country) : null;
+    const country = given ? (MARKETS.find((m) => m.toLowerCase() === given.toLowerCase()) ?? "Other") : null;
     const product = e.product ? (PRODUCTS.find((p) => e.product!.toLowerCase().includes(p.toLowerCase().split(" ")[0])) ?? null) : null;
     const { data, error } = await admin.from("leads").insert({
       company: e.company || e.name,
@@ -75,6 +81,7 @@ export async function createInboundLead(admin: SupabaseClient, e: Enquiry, sourc
       website: e.website,
       domain: domainOf(e.website),
       product,
+      offer: e.offer,
       score: "A",
       source: "Inbound website",
       stage: "3 Replied",
@@ -104,10 +111,28 @@ export async function createInboundLead(admin: SupabaseClient, e: Enquiry, sourc
     await sendMail({
       to: e.email,
       subject: "We received your enquiry - Four40 Healthcare",
-      text: `Dear ${e.name || "Sir/Madam"},\n\nThank you for your enquiry${e.product ? ` about ${e.product.toLowerCase()}` : ""}. Our export team will reply within one working day with prices and details.\n\nBest regards,\n${process.env.MAIL_FROM_NAME || "Four40 Healthcare Export Team"}`,
+      text: `Dear ${e.name || "Sir/Madam"},\n\nThank you for your enquiry${e.product && e.product !== "Multiple" ? ` about ${e.product.toLowerCase()}` : ""}. Our export team will reply within one working day with prices and details.\n\nBest regards,\n${process.env.MAIL_FROM_NAME || "Four40 Healthcare Export Team"}`,
     }).catch(() => {});
   }
   return { leadId, isNew };
+}
+
+/** Handles a public quote form: spam checks, then creates the lead. Returns a message to show if it failed. */
+export async function receiveQuoteForm(fd: FormData, ip: string, source: string): Promise<string | null> {
+  if (fd.get("fax")) return null; // spam trap: pretend it worked
+  const started = Number(fd.get("t") || 0);
+  if (started && Date.now() - started < 3000) return null; // filled by a bot in under 3 seconds
+  const admin = createAdminClient();
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count } = await admin.from("activities").select("id", { count: "exact", head: true })
+    .eq("type", "enquiry").eq("meta->>ip", ip).gte("created_at", since);
+  if ((count ?? 0) >= 5) return "Too many requests. Please email us instead.";
+  try {
+    await createInboundLead(admin, normaliseEnquiry(Object.fromEntries(fd)), source, { ip });
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
 }
 
 const Extracted = z.object({
