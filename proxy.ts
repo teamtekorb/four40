@@ -3,6 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Refreshes the Supabase session cookie and sends signed-out visitors to /login.
 export async function proxy(request: NextRequest) {
+  // The public website and quote page need no login, so skip the session check there.
+  const { pathname } = request.nextUrl;
+  if (pathname === "/" || pathname === "/quote") return NextResponse.next();
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,7 +26,7 @@ export async function proxy(request: NextRequest) {
   );
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && !path.startsWith("/login") && !path.startsWith("/quote")) {
+  if (!user && !path.startsWith("/login")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -32,5 +36,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/cron|api/inbound|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/).*)"],
+  matcher: ["/((?!api/cron|api/inbound|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|site/|robots.txt|sitemap.xml).*)"],
 };

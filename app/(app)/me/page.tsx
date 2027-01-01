@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/ui";
 import { logout } from "@/app/login/actions";
@@ -27,6 +28,12 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <h2 className="font-semibold">Install on your phone</h2>
         <p className="text-slate-600"><b>Android (Chrome):</b> menu ⋮ → Install app. <b>iPhone (Safari):</b> Share → Add to Home Screen.</p>
       </section>
+      {profile.role === "admin" && (
+        <div className="flex gap-2 md:hidden">
+          <Link href="/website" className="btn-secondary flex-1">Website</Link>
+          <Link href="/settings" className="btn-secondary flex-1">Settings</Link>
+        </div>
+      )}
       <form action={logout}><button className="btn-secondary w-full">Sign out</button></form>
     </div>
   );

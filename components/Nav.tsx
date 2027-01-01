@@ -8,20 +8,22 @@ const ICONS: Record<string, React.ReactNode> = {
   mail: <path d="M3 6h18v12H3zM3 6l9 7 9-7" />,
   team: <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm8 0a3 3 0 1 0 0-6M2 20a7 7 0 0 1 14 0m2-6a5 5 0 0 1 4 6" />,
   me: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0" />,
+  globe: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3c3.5 4 3.5 14 0 18M12 3c-3.5 4-3.5 14 0 18" />,
   gear: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" />,
 };
 
 export function Nav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   const items = [
-    { href: "/", label: "Dashboard", icon: "home" },
+    { href: "/dashboard", label: "Dashboard", icon: "home" },
     { href: "/leads", label: "Leads", icon: "leads" },
     { href: "/templates", label: "Emails", icon: "mail" },
     ...(isAdmin ? [{ href: "/team", label: "Team", icon: "team" }] : []),
+    ...(isAdmin ? [{ href: "/website", label: "Website", icon: "globe", desktopOnly: true }] : []),
     ...(isAdmin ? [{ href: "/settings", label: "Settings", icon: "gear", desktopOnly: true }] : []),
     { href: "/me", label: "Me", icon: "me" },
   ];
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = (href: string) => path === href || path.startsWith(href + "/");
   const icon = (k: string) => (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       {ICONS[k]}

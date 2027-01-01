@@ -9,7 +9,7 @@ export async function login(formData: FormData) {
     password: String(formData.get("password") || ""),
   });
   if (error) redirect("/login?error=1");
-  redirect("/");
+  redirect("/dashboard");
 }
 
 export async function logout() {
